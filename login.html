@@ -1,0 +1,26 @@
+function resetSession(){
+  session={name:'',age:'',weight:'',problem:'',conditionKey:null};
+  conversationHistory=[];
+  lastBotText='';
+  stageIndex=0;
+  el('infoName').textContent='—';el('infoAge').textContent='—';
+  el('infoWeight').textContent='—';el('infoProblem').textContent='—';
+  transcript.innerHTML='';
+  setStage('greeting');setChips(['Hello Doctor']);
+  window.speechSynthesis.cancel();
+  botSpeaking=false;
+  setOrbState(micEngaged?'listening':'idle');
+  setStatus(micEngaged?'Listening…':'Ready',micEngaged);
+  hideVoiceBanner();hideLiveBar();
+  addMessage('bot',"Hello! I am Helix, your AI health assistant. Say or type \"Hello Doctor\" whenever you are ready to start your consultation. The mic stays on until you turn it off yourself.");
+}
+
+/* =====================================================================
+   INIT
+   ===================================================================== */
+setStage('greeting');
+setChips(['Hello Doctor']);
+addMessage('bot',"Hello! I am Helix, your AI health assistant. Say or type \"Hello Doctor\" whenever you are ready to start your consultation. Tap the mic once and grant permission once — it will keep listening continuously until you tap it off yourself, even while I'm speaking. You can say things like \"nearby clinic\", \"export PDF\", \"repeat that\", or \"stop talking\" at any time.");
+</script>
+</body>
+</html>
