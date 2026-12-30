@@ -1,0 +1,1387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1">
+<title>Helix — AI Health Intelligence</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+  :root{
+    --void:#040608;
+    --cyan:#00F0D4;
+    --cyan-dim:#00B39E;
+    --violet:#8B6CFF;
+    --violet-dim:#5B45B0;
+    --coral:#FF4D6D;
+    --coral-soft:rgba(255,77,109,0.13);
+    --glass:rgba(255,255,255,0.045);
+    --glass-strong:rgba(255,255,255,0.09);
+    --glass-border:rgba(255,255,255,0.10);
+    --ink:#F1F7F6;
+    --ink-dim:#92A3AE;
+    --ink-faint:#566372;
+    font-family:'Inter',sans-serif;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{ height:100%; background:var(--void); color:var(--ink); overflow-x:hidden; }
+  h1,h2,h3,.display{font-family:'Space Grotesk',sans-serif;}
+
+  #sceneCanvas{ position:fixed; inset:0; z-index:0; width:100%; height:100%; display:block; }
+  .scene-vignette{ position:fixed; inset:0; z-index:1; pointer-events:none; background:radial-gradient(ellipse 70% 60% at 50% 50%, transparent 30%, rgba(4,6,8,0.55) 75%, rgba(4,6,8,0.92) 100%); }
+  .grain{ position:fixed; inset:0; z-index:2; pointer-events:none; opacity:.04; mix-blend-mode:overlay; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+
+  .app{ position:relative; z-index:3; max-width:1360px; margin:0 auto; padding:26px 28px 50px; min-height:100vh; display:flex; flex-direction:column; perspective:1800px; }
+
+  .topbar{ display:flex; align-items:center; justify-content:space-between; margin-bottom:22px; opacity:0; transform:translateY(-16px); animation:dropIn .8s .1s cubic-bezier(.16,1,.3,1) forwards; }
+  @keyframes dropIn{ to{ opacity:1; transform:translateY(0); } }
+
+  .brand{ display:flex; align-items:center; gap:13px; }
+  .brand-mark{ width:42px;height:42px; border-radius:12px; background:linear-gradient(150deg, var(--cyan), var(--violet)); display:flex; align-items:center; justify-content:center; box-shadow:0 0 26px rgba(0,240,212,0.4), 0 4px 16px rgba(0,0,0,0.5); position:relative; animation:markGlow 3s ease-in-out infinite; }
+  @keyframes markGlow{ 0%,100%{ box-shadow:0 0 26px rgba(0,240,212,0.4), 0 4px 16px rgba(0,0,0,0.5); } 50%{ box-shadow:0 0 40px rgba(139,108,255,0.5), 0 4px 16px rgba(0,0,0,0.5); } }
+  .brand-mark svg{width:22px;height:22px; color:#020607;}
+  .brand-text .name{ font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:1.18rem; letter-spacing:.6px; color:var(--ink); }
+  .brand-text .tag{ font-size:.72rem; color:var(--ink-dim); font-weight:500; letter-spacing:.7px; text-transform:uppercase;}
+
+  .topbar-right{ display:flex; align-items:center; gap:10px; }
+
+  .lang-select{ background:var(--glass); border:1px solid var(--glass-border); color:var(--ink-dim); border-radius:999px; padding:9px 16px; font-size:.79rem; font-weight:600; font-family:'Inter',sans-serif; cursor:pointer; backdrop-filter:blur(18px); appearance:none; outline:none; }
+  .lang-select:focus{ border-color:var(--cyan); }
+
+  .status-chip{ display:flex; align-items:center; gap:9px; background:var(--glass); border:1px solid var(--glass-border); border-radius:999px; padding:10px 19px 10px 15px; font-size:.79rem; font-weight:600; color:var(--ink-dim); backdrop-filter:blur(18px); }
+  .status-dot{ width:7px;height:7px;border-radius:50%; background:var(--cyan-dim); box-shadow:0 0 8px var(--cyan-dim); transition:all .3s; }
+  .status-dot.live{ background:var(--coral); box-shadow:0 0 10px var(--coral); animation:dotpulse 1.3s infinite; }
+  .status-dot.mic-on{ background:var(--cyan); box-shadow:0 0 12px var(--cyan); animation:dotpulse 1.3s infinite; }
+  @keyframes dotpulse{ 0%{ box-shadow:0 0 0 0 rgba(255,77,109,.5); } 70%{ box-shadow:0 0 0 9px rgba(255,77,109,0); } 100%{ box-shadow:0 0 0 0 rgba(255,77,109,0); } }
+
+  .stage{ display:grid; grid-template-columns:430px 1fr; gap:26px; flex:1; align-items:start; }
+  @media (max-width:980px){ .stage{ grid-template-columns:1fr; } }
+
+  .orb-panel{ position:relative; background:linear-gradient(160deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02)); border:1px solid var(--glass-border); border-radius:28px; padding:28px 26px 26px; backdrop-filter:blur(22px); box-shadow:0 25px 70px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.08); display:flex; flex-direction:column; align-items:center; text-align:center; overflow:hidden; opacity:0; transform:translateY(28px) scale(.96); animation:riseIn .9s .2s cubic-bezier(.16,1,.3,1) forwards; position:sticky; top:24px; transform-style:preserve-3d; will-change:transform; transition:transform .3s cubic-bezier(.16,1,.3,1); }
+  @keyframes riseIn{ to{ opacity:1; transform:translateY(0) scale(1); } }
+
+  .orb-stage-label{ font-family:'Space Grotesk',sans-serif; font-size:.71rem; letter-spacing:2.4px; text-transform:uppercase; color:var(--cyan); font-weight:600; margin-bottom:5px; text-shadow:0 0 14px rgba(0,240,212,0.5); }
+  .orb-stage-counter{ font-size:.68rem; color:var(--ink-faint); margin-bottom:18px; letter-spacing:.5px;}
+
+  .orb-canvas-wrap{ width:280px; height:280px; position:relative; margin-bottom:6px; cursor:pointer; }
+  #orbCanvas{ width:100%; height:100%; display:block; }
+  .orb-canvas-wrap:focus-visible{ outline:2px solid var(--cyan); outline-offset:10px; border-radius:50%; }
+  .orb-canvas-wrap[aria-disabled="true"]{ cursor:not-allowed; opacity:.55; }
+
+  .wave-ring{ position:absolute; inset:-14px; pointer-events:none; opacity:0; transition:opacity .35s; }
+  .wave-ring.show{ opacity:1; }
+  .wave-ring svg{ width:100%; height:100%; }
+  .wave-bar{ transform-origin:center; transition:transform .08s linear; }
+
+  .orb-hint{ font-size:.92rem; color:var(--ink-dim); line-height:1.6; max-width:290px; min-height:46px; margin-top:2px; }
+  .orb-hint strong{ color:var(--cyan); font-weight:600; }
+
+  .mic-btn{ margin-top:22px; display:flex; align-items:center; gap:10px; background:linear-gradient(135deg, rgba(0,240,212,0.18), rgba(139,108,255,0.18)); border:1px solid rgba(0,240,212,0.32); color:var(--ink); padding:14px 30px; border-radius:999px; font-family:'Inter',sans-serif; font-weight:700; font-size:.92rem; cursor:pointer; transition:all .3s cubic-bezier(.16,1,.3,1); position:relative; overflow:hidden; letter-spacing:.2px; }
+  .mic-btn::before{ content:""; position:absolute; inset:0; background:linear-gradient(135deg, var(--cyan), var(--violet)); opacity:0; transition:opacity .3s; }
+  .mic-btn span, .mic-btn svg{ position:relative; z-index:1; }
+  .mic-btn:hover{ transform:translateY(-2px); box-shadow:0 10px 28px rgba(0,240,212,0.25); border-color:transparent; }
+  .mic-btn:hover::before{ opacity:1; }
+  .mic-btn:hover{ color:#020607; }
+  .mic-btn.active{ background:linear-gradient(135deg, var(--coral), #C0263F); border-color:transparent; color:#fff; box-shadow:0 0 0 0 rgba(255,77,109,0.5); animation:micBtnPulse 1.8s infinite; }
+  .mic-btn.active::before{ opacity:0; }
+  .mic-btn:disabled{ opacity:.45; cursor:not-allowed; transform:none !important; box-shadow:none !important; }
+  .mic-btn:disabled::before{ opacity:0 !important; }
+  @keyframes micBtnPulse{ 0%{ box-shadow:0 0 0 0 rgba(255,77,109,.45); } 70%{ box-shadow:0 0 0 12px rgba(255,77,109,0); } 100%{ box-shadow:0 0 0 0 rgba(255,77,109,0); } }
+  .mic-btn svg{ width:18px;height:18px; }
+  .mic-btn:focus-visible{ outline:2px solid var(--cyan); outline-offset:3px; }
+
+  .mic-mode-note{ font-size:.72rem; color:var(--ink-faint); margin-top:10px; letter-spacing:.2px; }
+  .mic-mode-note.live{ color:var(--cyan); }
+
+  .session-info{ margin-top:24px; width:100%; border-top:1px solid var(--glass-border); padding-top:18px; text-align:left; font-size:.82rem; }
+  .session-info .row{ display:flex; justify-content:space-between; padding:7px 2px; border-bottom:1px solid rgba(255,255,255,0.03); }
+  .session-info .row span:first-child{ color:var(--ink-faint); font-size:.78rem; }
+  .session-info .row span:last-child{ font-weight:600; color:var(--ink); font-family:'Space Grotesk',sans-serif;}
+
+  .panel-actions{ margin-top:16px; width:100%; display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
+
+  .action-btn{ display:flex; align-items:center; gap:7px; background:rgba(255,255,255,0.04); border:1px solid var(--glass-border); color:var(--ink-dim); border-radius:999px; padding:9px 18px; font-size:.78rem; font-weight:600; font-family:'Inter',sans-serif; cursor:pointer; transition:all .25s; }
+  .action-btn:hover{ background:rgba(0,240,212,0.1); border-color:rgba(0,240,212,0.35); color:var(--cyan); }
+  .action-btn svg{ width:15px;height:15px; }
+
+  .restart-link{ margin-top:10px; background:none; border:none; color:var(--ink-faint); font-size:.78rem; cursor:pointer; font-family:'Inter',sans-serif; text-decoration:underline; text-decoration-color:rgba(255,255,255,0.2); transition:color .2s; }
+  .restart-link:hover{ color:var(--cyan); }
+
+  .voice-cmds{ margin-top:18px; width:100%; text-align:left; }
+  .voice-cmds summary{ cursor:pointer; font-size:.75rem; color:var(--ink-faint); letter-spacing:.4px; list-style:none; display:flex; align-items:center; gap:6px; user-select:none; }
+  .voice-cmds summary::-webkit-details-marker{ display:none; }
+  .voice-cmds summary svg{ width:13px;height:13px; transition:transform .25s; }
+  .voice-cmds[open] summary svg{ transform:rotate(90deg); }
+  .voice-cmds .cmd-grid{ margin-top:10px; display:flex; flex-direction:column; gap:6px; }
+  .voice-cmds .cmd-row{ display:flex; gap:8px; font-size:.73rem; color:var(--ink-dim); background:rgba(255,255,255,0.03); border:1px solid var(--glass-border); border-radius:9px; padding:7px 10px; }
+  .voice-cmds .cmd-row b{ color:var(--cyan); font-weight:700; white-space:nowrap; }
+
+  .diag-panel{ margin-top:14px; width:100%; text-align:left; font-size:.72rem; color:var(--ink-faint); background:rgba(255,255,255,0.02); border:1px solid var(--glass-border); border-radius:11px; padding:10px 12px; line-height:1.6; }
+  .diag-panel b{ color:var(--ink-dim); }
+  .diag-row{ display:flex; justify-content:space-between; gap:8px; }
+  .diag-ok{ color:#7DF5DF; }
+  .diag-bad{ color:#FF9BAE; }
+
+  .screen{ background:linear-gradient(160deg, rgba(255,255,255,0.05), rgba(255,255,255,0.015)); border:1px solid var(--glass-border); border-radius:28px; backdrop-filter:blur(22px); box-shadow:0 25px 70px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.08); display:flex; flex-direction:column; min-height:700px; overflow:hidden; opacity:0; transform:translateY(28px) scale(.97); animation:riseIn .9s .4s cubic-bezier(.16,1,.3,1) forwards; }
+  .screen-header{ padding:22px 28px; border-bottom:1px solid var(--glass-border); display:flex; align-items:center; justify-content:space-between; }
+  .screen-header h2{ font-size:1.08rem; font-weight:600; color:var(--ink); letter-spacing:.2px;}
+  .screen-header p{ font-size:.78rem; color:var(--ink-faint); margin-top:4px;}
+  .progress-track{ width:160px; height:5px; background:rgba(255,255,255,0.07); border-radius:999px; overflow:hidden;}
+  .progress-fill{ height:100%; width:8%; background:linear-gradient(90deg, var(--cyan), var(--violet)); border-radius:999px; transition:width .7s cubic-bezier(.16,1,.3,1); box-shadow:0 0 12px rgba(0,240,212,0.6); }
+
+  .transcript{ flex:1; padding:26px 28px; overflow-y:auto; display:flex; flex-direction:column; gap:16px; scroll-behavior:smooth; }
+  .transcript::-webkit-scrollbar{ width:7px; }
+  .transcript::-webkit-scrollbar-thumb{ background:rgba(255,255,255,0.12); border-radius:8px; }
+  .transcript::-webkit-scrollbar-track{ background:transparent; }
+
+  .msg{ max-width:76%; padding:15px 20px; border-radius:19px; font-size:.95rem; line-height:1.6; white-space:pre-wrap; animation:msgIn .45s cubic-bezier(.16,1,.3,1); }
+  @keyframes msgIn{ from{ opacity:0; transform:translateY(12px) scale(.97);} to{ opacity:1; transform:translateY(0) scale(1);} }
+  .msg.bot{ align-self:flex-start; background:linear-gradient(160deg, rgba(139,108,255,0.14), rgba(0,240,212,0.07)); border:1px solid rgba(139,108,255,0.25); color:var(--ink); border-bottom-left-radius:5px; box-shadow:0 8px 24px rgba(139,108,255,0.08); }
+  .msg.user{ align-self:flex-end; background:linear-gradient(160deg, #1A2230, #10151E); border:1px solid rgba(255,255,255,0.09); color:var(--ink); border-bottom-right-radius:5px; }
+  .msg.cmd{ align-self:center; background:rgba(255,196,0,0.08); border:1px solid rgba(255,196,0,0.28); color:#FFD876; font-size:.78rem; padding:8px 16px; border-radius:999px; font-weight:600; letter-spacing:.3px; }
+  .msg .label{ display:block; font-size:.65rem; font-weight:700; letter-spacing:.9px; text-transform:uppercase; margin-bottom:5px; font-family:'Space Grotesk',sans-serif; }
+  .msg.bot .label{ color:var(--cyan); }
+  .msg.user .label{ color:var(--ink-faint); }
+
+  .typing{ align-self:flex-start; display:flex; gap:5px; padding:16px 20px; background:rgba(139,108,255,0.12); border:1px solid rgba(139,108,255,0.22); border-radius:19px; border-bottom-left-radius:5px; }
+  .typing span{ width:6px;height:6px;border-radius:50%; background:var(--cyan); animation:bounce 1.2s infinite; }
+  .typing span:nth-child(2){animation-delay:.15s;}
+  .typing span:nth-child(3){animation-delay:.3s;}
+  @keyframes bounce{ 0%,60%,100%{ transform:translateY(0); opacity:.4;} 30%{ transform:translateY(-5px); opacity:1;} }
+
+  .care-card{ align-self:stretch; width:100%; background:linear-gradient(160deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02)); border:1px solid var(--glass-border); border-radius:21px; padding:23px 25px; box-shadow:0 16px 50px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.06); animation:cardIn .6s cubic-bezier(.16,1,.3,1); position:relative; overflow:hidden; }
+  .care-card::before{ content:""; position:absolute; top:0; left:0; width:3px; height:100%; background:linear-gradient(180deg, var(--cyan), var(--violet)); box-shadow:0 0 12px rgba(0,240,212,0.6); }
+  @keyframes cardIn{ from{ opacity:0; transform:translateY(18px) scale(.96);} to{ opacity:1; transform:translateY(0) scale(1);} }
+  .cc-head{ display:flex; align-items:center; gap:12px; margin-bottom:16px; }
+  .cc-icon{ width:40px;height:40px; border-radius:13px; background:linear-gradient(150deg, var(--cyan), var(--violet)); display:flex; align-items:center; justify-content:center; flex-shrink:0; box-shadow:0 0 18px rgba(0,240,212,0.35); }
+  .cc-icon svg{ width:20px;height:20px; color:#020607; }
+  .cc-head h3{ font-size:1.04rem; font-weight:600; color:var(--ink); font-family:'Space Grotesk',sans-serif;}
+  .cc-head span{ font-size:.76rem; color:var(--ink-faint); }
+  .cc-section{ margin-top:17px; }
+  .cc-section h4{ font-size:.73rem; text-transform:uppercase; letter-spacing:.9px; color:var(--ink-dim); font-weight:700; margin-bottom:10px; font-family:'Space Grotesk',sans-serif; }
+  .pill-list{ display:flex; flex-wrap:wrap; gap:8px; }
+  .pill{ font-size:.83rem; padding:7px 14px; border-radius:999px; background:rgba(255,255,255,0.04); border:1px solid var(--glass-border); color:var(--ink); transition:transform .2s; }
+  .pill:hover{ transform:translateY(-2px); }
+  .pill.good{ border-color:rgba(0,240,212,0.4); background:rgba(0,240,212,0.09); color:#7DF5DF; }
+  .pill.avoid{ border-color:rgba(255,77,109,0.4); background:rgba(255,77,109,0.09); color:#FF9BAE; }
+  .cc-note{ margin-top:16px; font-size:.83rem; color:var(--ink-dim); background:rgba(139,108,255,0.09); border-left:3px solid var(--violet); padding:12px 16px; border-radius:11px; line-height:1.55; }
+  .cc-urgent{ margin-top:14px; font-size:.86rem; color:#FFC2CE; background:var(--coral-soft); border-left:3px solid var(--coral); padding:12px 16px; border-radius:11px; line-height:1.55; font-weight:500; }
+  .cc-list{ padding-left:18px; line-height:1.85; font-size:.91rem; color:var(--ink); }
+  .cc-list li{ margin-bottom:4px; }
+
+  .places-card{ align-self:stretch; width:100%; background:linear-gradient(160deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02)); border:1px solid var(--glass-border); border-radius:21px; padding:23px 25px; animation:cardIn .6s .2s cubic-bezier(.16,1,.3,1) both; position:relative; overflow:hidden; }
+  .places-card::before{ content:""; position:absolute; top:0; left:0; width:3px; height:100%; background:linear-gradient(180deg, var(--violet), #FF4D6D); }
+  .places-grid{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:14px; }
+  @media(max-width:700px){ .places-grid{ grid-template-columns:1fr; } }
+  .place-item{ background:rgba(255,255,255,0.03); border:1px solid var(--glass-border); border-radius:14px; padding:14px 16px; display:flex; flex-direction:column; gap:5px; transition:all .2s; cursor:pointer; text-decoration:none; }
+  .place-item:hover{ background:rgba(139,108,255,0.1); border-color:rgba(139,108,255,0.35); transform:translateY(-2px); }
+  .place-item-name{ font-weight:700; font-size:.9rem; color:var(--ink); font-family:'Space Grotesk',sans-serif; }
+  .place-item-addr{ font-size:.76rem; color:var(--ink-faint); line-height:1.4; }
+  .place-item-meta{ display:flex; align-items:center; gap:8px; margin-top:4px; }
+  .place-badge{ font-size:.7rem; padding:3px 10px; border-radius:999px; font-weight:700; letter-spacing:.4px; }
+  .place-badge.hosp{ background:rgba(0,240,212,0.13); border:1px solid rgba(0,240,212,0.3); color:#7DF5DF; }
+  .place-badge.pharm{ background:rgba(139,108,255,0.13); border:1px solid rgba(139,108,255,0.3); color:#C5B9FF; }
+  .place-badge.open24{ background:rgba(255,77,109,0.12); border:1px solid rgba(255,77,109,0.3); color:#FF9BAE; }
+  .place-rating{ font-size:.76rem; color:var(--ink-dim); }
+  .place-rating span{ color:#FFD876; }
+  .place-phone{ font-size:.75rem; color:var(--cyan); text-decoration:none; }
+  .place-phone:hover{ text-decoration:underline; }
+  .places-tabs{ display:flex; gap:8px; margin-top:14px; flex-wrap:wrap; }
+  .ptab{ font-size:.79rem; padding:8px 16px; border-radius:999px; border:1px solid var(--glass-border); background:rgba(255,255,255,0.04); color:var(--ink-dim); cursor:pointer; font-weight:600; transition:all .2s; font-family:'Inter',sans-serif; }
+  .ptab.active{ background:rgba(139,108,255,0.18); border-color:rgba(139,108,255,0.5); color:var(--violet); }
+  .ptab:hover:not(.active){ background:rgba(255,255,255,0.07); }
+
+  .composer{ border-top:1px solid var(--glass-border); padding:17px 22px; display:flex; gap:10px; align-items:center; }
+  .composer input{ flex:1; border:1px solid var(--glass-border); background:rgba(255,255,255,0.035); border-radius:999px; padding:14px 20px; font-size:.91rem; font-family:'Inter',sans-serif; color:var(--ink); }
+  .composer input::placeholder{ color:var(--ink-faint); }
+  .composer input:focus{ outline:none; border-color:var(--cyan); box-shadow:0 0 0 3px rgba(0,240,212,0.14); }
+  .composer button{ border:none; color:#020607; width:48px;height:48px; border-radius:50%; display:flex; align-items:center; justify-content:center; cursor:pointer; transition:all .25s cubic-bezier(.16,1,.3,1); flex-shrink:0; background:linear-gradient(135deg, var(--cyan), var(--violet)); box-shadow:0 5px 18px rgba(0,240,212,0.3); }
+  .composer button:hover{ transform:translateY(-2px) scale(1.05); box-shadow:0 7px 24px rgba(0,240,212,0.45); }
+  .composer button svg{ width:19px;height:19px; }
+  .composer .mic-inline{ background:rgba(255,255,255,0.04); color:var(--ink); border:1px solid var(--glass-border); box-shadow:none; }
+  .composer .mic-inline.active{ background:linear-gradient(135deg, var(--coral), #C0263F); color:#fff; border-color:transparent; animation:micBtnPulse 1.8s infinite; }
+  .composer .mic-inline:disabled{ opacity:.4; cursor:not-allowed; }
+
+  .quick-chips{ display:flex; flex-wrap:wrap; gap:8px; padding:0 22px 14px; }
+  .chip-btn{ font-size:.81rem; padding:9px 16px; border-radius:999px; background:rgba(255,255,255,0.035); border:1px solid var(--glass-border); color:var(--cyan); cursor:pointer; font-weight:600; transition:all .25s cubic-bezier(.16,1,.3,1); font-family:'Inter',sans-serif; }
+  .chip-btn:hover{ background:rgba(0,240,212,0.12); border-color:rgba(0,240,212,0.45); transform:translateY(-2px); }
+
+  .voice-banner{ margin:0 22px 12px; padding:11px 16px; border-radius:13px; background:rgba(255,196,0,0.09); border:1px solid rgba(255,196,0,0.28); color:#FFD876; font-size:.79rem; line-height:1.5; display:none; }
+  .voice-banner.show{ display:block; animation:msgIn .35s; }
+
+  .live-transcript-bar{ display:none; align-items:center; gap:10px; margin:0 22px 12px; padding:11px 16px; border-radius:13px; background:rgba(0,240,212,0.07); border:1px solid rgba(0,240,212,0.25); font-size:.84rem; color:var(--cyan); line-height:1.4; }
+  .live-transcript-bar.show{ display:flex; animation:msgIn .3s; }
+  .live-dot{ width:7px;height:7px;border-radius:50%; background:var(--cyan); flex-shrink:0; animation:dotpulse 1.2s infinite; box-shadow:0 0 8px var(--cyan); }
+  .live-transcript-bar span{ flex:1; }
+
+  .cmd-toast{ position:fixed; bottom:26px; left:50%; transform:translateX(-50%) translateY(20px); z-index:50; background:linear-gradient(135deg, rgba(0,240,212,0.16), rgba(139,108,255,0.16)); border:1px solid rgba(0,240,212,0.4); backdrop-filter:blur(18px); color:var(--ink); padding:12px 22px; border-radius:999px; font-size:.85rem; font-weight:600; display:flex; align-items:center; gap:9px; opacity:0; pointer-events:none; transition:all .4s cubic-bezier(.16,1,.3,1); box-shadow:0 12px 34px rgba(0,0,0,0.4); }
+  .cmd-toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+  .cmd-toast .dot{ width:8px;height:8px;border-radius:50%; background:var(--cyan); box-shadow:0 0 10px var(--cyan); animation:dotpulse 1s infinite; }
+
+  .mic-halo{ position:absolute; inset:0; pointer-events:none; opacity:0; transition:opacity .4s; background:radial-gradient(circle at 50% 38%, rgba(255,77,109,0.14), transparent 60%); }
+  .mic-halo.active{ opacity:1; }
+
+  footer.legal{ text-align:center; margin-top:24px; font-size:.74rem; color:var(--ink-faint); line-height:1.7; opacity:0; animation:dropIn .8s .6s forwards; }
+  footer.legal strong{ color:var(--cyan); }
+
+  @media (prefers-reduced-motion: reduce){ *{ animation-duration:0.01ms !important; animation-iteration-count:1 !important; transition-duration:0.01ms !important; } }
+  @media (max-width:560px){ .app{ padding:16px 14px 36px; } .msg{ max-width:90%; } .screen{ min-height:580px; } .orb-canvas-wrap{ width:220px; height:220px; } }
+</style>
+</head>
+<body>
+
+<canvas id="sceneCanvas"></canvas>
+<div class="scene-vignette"></div>
+<div class="grain"></div>
+
+<div class="cmd-toast" id="cmdToast"><span class="dot"></span><span id="cmdToastText">Command recognized</span></div>
+
+<div class="app">
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a4 4 0 0 1 4 4v3a4 4 0 1 1-8 0V6a4 4 0 0 1 4-4z"/><path d="M6 11v1a6 6 0 0 0 12 0v-1"/><path d="M12 18v4"/><path d="M9 22h6"/></svg>
+      </div>
+      <div class="brand-text">
+        <div class="name">Nirula</div>
+        <div class="tag">AI Health Intelligence</div>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <select class="lang-select" id="langSelect" title="Language">
+        <option value="en-IN">🇮🇳 English</option>
+        <option value="hi-IN">🇮🇳 Hindi</option>
+        <option value="te-IN">🇮🇳 Telugu</option>
+        <option value="ta-IN">🇮🇳 Tamil</option>
+        <option value="kn-IN">🇮🇳 Kannada</option>
+        <option value="en-US">🇺🇸 English (US)</option>
+        <option value="en-GB">🇬🇧 English (UK)</option>
+      </select>
+      <div class="status-chip">
+        <span class="status-dot" id="statusDot"></span>
+        <span id="statusText">System Ready</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="stage">
+    <div class="orb-panel" id="orbPanel">
+      <div class="mic-halo" id="micHalo"></div>
+      <div class="orb-stage-label" id="stageLabel">Greeting</div>
+      <div class="orb-stage-counter" id="stageCounter">Stage 01 / 06</div>
+      <div class="orb-canvas-wrap" id="orbCanvasWrap" tabindex="0" role="button" aria-label="Tap to talk to Nirula">
+        <canvas id="orbCanvas"></canvas>
+        <div class="wave-ring" id="waveRing">
+          <svg viewBox="0 0 280 280">
+            <g id="waveBars" fill="none" stroke="#00F0D4" stroke-width="3" stroke-linecap="round"></g>
+          </svg>
+        </div>
+      </div>
+      <div class="orb-hint" id="orbHint">Tap the orb <strong>once</strong>, allow microphone access <strong>once</strong>, then it stays listening until you tap it off.</div>
+      <button class="mic-btn" id="micBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+        <span id="micBtnLabel">Turn Mic On</span>
+      </button>
+      <div class="mic-mode-note" id="micModeNote">Mic is off — tap once, grant permission once, and it stays on until you turn it off</div>
+      <div class="session-info">
+        <div class="row"><span>Name</span><span id="infoName">—</span></div>
+        <div class="row"><span>Age</span><span id="infoAge">—</span></div>
+        <div class="row"><span>Weight</span><span id="infoWeight">—</span></div>
+        <div class="row"><span>Concern</span><span id="infoProblem">—</span></div>
+      </div>
+      <div class="panel-actions">
+        <button class="action-btn" id="exportPdfBtn" title="Export consultation as PDF">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+          Export PDF
+        </button>
+        <button class="action-btn" id="nearbyBtn" title="Find nearby clinics & pharmacies">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+          Nearby Care
+        </button>
+      </div>
+      <button class="restart-link" id="restartBtn">Start a new consultation</button>
+
+      <details class="voice-cmds">
+        <summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg> Voice commands Nirula understands</summary>
+        <div class="cmd-grid">
+          <div class="cmd-row"><b>"Hello doctor"</b><span>Start consultation</span></div>
+          <div class="cmd-row"><b>"Nearby clinic / pharmacy"</b><span>Show nearby care</span></div>
+          <div class="cmd-row"><b>"Export PDF" / "Download"</b><span>Save consultation as file</span></div>
+          <div class="cmd-row"><b>"New consultation" / "Restart"</b><span>Reset session</span></div>
+          <div class="cmd-row"><b>"Repeat that"</b><span>Nirula repeats last reply</span></div>
+          <div class="cmd-row"><b>"Stop talking" / "Be quiet"</b><span>Silences current speech</span></div>
+          <div class="cmd-row"><b>"Turn mic off" / "Pause listening"</b><span>Disables the microphone</span></div>
+          <div class="cmd-row"><b>"I have another problem"</b><span>Describe a new symptom</span></div>
+        </div>
+      </details>
+
+      <div class="diag-panel" id="diagPanel">
+        <div class="diag-row"><span>Secure context (HTTPS/localhost)</span><b id="diagSecure">checking…</b></div>
+        <div class="diag-row"><span>Browser speech recognition</span><b id="diagSR">checking…</b></div>
+        <div class="diag-row"><span>Microphone permission</span><b id="diagMic">unknown</b></div>
+      </div>
+    </div>
+
+    <div class="screen">
+      <div class="screen-header">
+        <div><h2>Consultation Screen</h2><p id="screenSub">Everything you say will appear here</p></div>
+        <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+      </div>
+      <div class="transcript" id="transcript"></div>
+      <div class="live-transcript-bar" id="liveBar"><span class="live-dot"></span><span id="liveBarText">Listening continuously…</span></div>
+      <div class="voice-banner" id="voiceBanner"></div>
+      <div class="quick-chips" id="quickChips"></div>
+      <div class="composer">
+        <button class="mic-inline" id="micInline" aria-label="Toggle continuous voice input">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+        </button>
+        <input type="text" id="textInput" placeholder="Type here if you'd rather not talk…" autocomplete="off">
+        <button id="sendBtn" aria-label="Send">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <footer class="legal">
+    <strong>Nirula</strong> gives general wellness information only and is not a substitute for professional medical advice, diagnosis, or treatment.<br>
+    If you have severe, worsening, or emergency symptoms, please contact a licensed doctor or emergency services right away.
+  </footer>
+</div>
+
+<script>
+/* =====================================================================
+   3D BACKGROUND SCENE
+   ===================================================================== */
+const SceneEngine=(function(){
+  const canvas=document.getElementById('sceneCanvas');
+  let renderer,scene,camera,starsNear,starsFar,floatingRings=[];
+  let mouseX=0,mouseY=0,clock=new THREE.Clock();
+  function init(){
+    renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+    renderer.setSize(window.innerWidth,window.innerHeight);
+    scene=new THREE.Scene();
+    camera=new THREE.PerspectiveCamera(60,window.innerWidth/window.innerHeight,0.1,200);
+    camera.position.set(0,0,30);
+    starsFar=makeStars(500,120,0x4a5568,0.55);scene.add(starsFar);
+    starsNear=makeStars(220,60,0x00F0D4,0.9);scene.add(starsNear);
+    const r1=makeTorus(14,0.04,0x8B6CFF,0.18);r1.position.set(-12,6,-20);r1.rotation.x=1.1;scene.add(r1);floatingRings.push(r1);
+    const r2=makeTorus(10,0.03,0x00F0D4,0.15);r2.position.set(14,-8,-25);r2.rotation.x=0.6;r2.rotation.y=0.4;scene.add(r2);floatingRings.push(r2);
+    window.addEventListener('resize',()=>{renderer.setSize(window.innerWidth,window.innerHeight);camera.aspect=window.innerWidth/window.innerHeight;camera.updateProjectionMatrix();});
+    window.addEventListener('mousemove',e=>{mouseX=(e.clientX/window.innerWidth-.5)*2;mouseY=(e.clientY/window.innerHeight-.5)*2;});
+    animate();
+  }
+  function makeStars(n,s,c,o){const g=new THREE.BufferGeometry(),p=new Float32Array(n*3);for(let i=0;i<n;i++){p[i*3]=(Math.random()-.5)*s;p[i*3+1]=(Math.random()-.5)*s;p[i*3+2]=(Math.random()-.5)*s-10;}g.setAttribute('position',new THREE.BufferAttribute(p,3));return new THREE.Points(g,new THREE.PointsMaterial({color:c,size:0.12,transparent:true,opacity:o,sizeAttenuation:true}));}
+  function makeTorus(r,t,c,o){const m=new THREE.Mesh(new THREE.TorusGeometry(r,t,16,100),new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:o}));return m;}
+  function animate(){requestAnimationFrame(animate);const t=clock.getElapsedTime();starsFar.rotation.y=t*.006;starsNear.rotation.y=t*.012;floatingRings.forEach((r,i)=>{r.rotation.z+=.0009*(i+1);r.rotation.y+=.0006*(i+1);});camera.position.x+=(mouseX*1.4-camera.position.x)*.02;camera.position.y+=(-mouseY*1.0-camera.position.y)*.02;camera.lookAt(0,0,0);renderer.render(scene,camera);}
+  return{init};
+})();
+SceneEngine.init();
+
+/* =====================================================================
+   3D ORB
+   ===================================================================== */
+const OrbEngine=(function(){
+  const canvas=document.getElementById('orbCanvas'),wrap=document.getElementById('orbCanvasWrap');
+  let renderer,scene,camera,coreMesh,wireMesh,ring1,ring2,particleSystem;
+  let clock=new THREE.Clock(),state='idle',targetScale=1,currentScale=1,pulsePhase=0;
+  function sz(){const s=wrap.clientWidth;return{w:s,h:s};}
+  function init(){
+    const{w,h}=sz();
+    renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+    renderer.setSize(w,h);
+    scene=new THREE.Scene();
+    camera=new THREE.PerspectiveCamera(42,1,0.1,100);
+    camera.position.set(0,0,7.2);
+    coreMesh=new THREE.Mesh(new THREE.IcosahedronGeometry(1.3,1),new THREE.MeshPhongMaterial({color:0x00F0D4,emissive:0x0A6E63,shininess:100,transparent:true,opacity:0.88,flatShading:true}));scene.add(coreMesh);
+    wireMesh=new THREE.Mesh(new THREE.IcosahedronGeometry(1.85,2),new THREE.MeshBasicMaterial({color:0x8B6CFF,wireframe:true,transparent:true,opacity:0.5}));scene.add(wireMesh);
+    ring1=new THREE.Mesh(new THREE.TorusGeometry(2.35,.02,12,80),new THREE.MeshBasicMaterial({color:0x00F0D4,transparent:true,opacity:0.55}));ring1.rotation.x=Math.PI/2.3;scene.add(ring1);
+    ring2=new THREE.Mesh(new THREE.TorusGeometry(2.6,.015,12,80),new THREE.MeshBasicMaterial({color:0x8B6CFF,transparent:true,opacity:0.4}));ring2.rotation.x=Math.PI/1.7;ring2.rotation.y=0.6;scene.add(ring2);
+    const pn=160,pg=new THREE.BufferGeometry(),pp=new Float32Array(pn*3);
+    for(let i=0;i<pn;i++){const r=2.6+Math.random()*1.2,th=Math.random()*Math.PI*2,ph=Math.acos(Math.random()*2-1);pp[i*3]=r*Math.sin(ph)*Math.cos(th);pp[i*3+1]=r*Math.sin(ph)*Math.sin(th);pp[i*3+2]=r*Math.cos(ph);}
+    pg.setAttribute('position',new THREE.BufferAttribute(pp,3));
+    particleSystem=new THREE.Points(pg,new THREE.PointsMaterial({color:0x00F0D4,size:0.045,transparent:true,opacity:0.75,sizeAttenuation:true}));scene.add(particleSystem);
+    scene.add(new THREE.AmbientLight(0x404060,1.3));
+    const pl1=new THREE.PointLight(0x00F0D4,2.4,14);pl1.position.set(3,2,4);scene.add(pl1);
+    const pl2=new THREE.PointLight(0x8B6CFF,2.0,14);pl2.position.set(-3,-2,3);scene.add(pl2);
+    window.addEventListener('resize',()=>{const{w,h}=sz();if(!w||!h)return;renderer.setSize(w,h);camera.aspect=1;camera.updateProjectionMatrix();});
+    animate();
+  }
+  function setState(s){state=s;}
+  function animate(){
+    requestAnimationFrame(animate);pulsePhase+=.016;
+    let rm=1,cs=1,wo=0.5,rs=1,cc=0x00F0D4,rc1=0x00F0D4,rc2=0x8B6CFF;
+    if(state==='listening'){rm=2.1;cs=1+Math.sin(pulsePhase*5.5)*.1;wo=0.7+Math.sin(pulsePhase*5.5)*.18;rs=3.2;cc=0xFF4D6D;rc1=0xFF4D6D;}
+    else if(state==='speaking'){rm=1.4;cs=1+Math.abs(Math.sin(pulsePhase*9))*.13;wo=0.6;rs=1.8;}
+    else if(state==='thinking'){rm=4.5;cs=1+Math.sin(pulsePhase*3.2)*.06;wo=0.8;rs=4.5;cc=0x8B6CFF;}
+    else{cs=1+Math.sin(pulsePhase*1.3)*.045;}
+    coreMesh.rotation.y+=.004*rm;coreMesh.rotation.x+=.002*rm;
+    wireMesh.rotation.y-=.0026*rm;wireMesh.rotation.x+=.0018*rm;
+    ring1.rotation.z+=.01*rs;ring2.rotation.z-=.008*rs;
+    particleSystem.rotation.y+=.0012*rs;particleSystem.rotation.x+=.0007*rs;
+    targetScale=cs;currentScale+=(targetScale-currentScale)*.15;
+    coreMesh.scale.setScalar(currentScale);wireMesh.scale.setScalar(1+(currentScale-1)*.7);
+    ring1.scale.setScalar(1+(currentScale-1)*.5);ring2.scale.setScalar(1+(currentScale-1)*.5);
+    wireMesh.material.opacity+=(wo-wireMesh.material.opacity)*.12;
+    coreMesh.material.color.setHex(cc);coreMesh.material.emissive.setHex(cc);coreMesh.material.emissive.multiplyScalar(0.4);
+    ring1.material.color.setHex(rc1);ring2.material.color.setHex(rc2);
+    renderer.render(scene,camera);
+  }
+  return{init,setState};
+})();
+OrbEngine.init();
+
+/* Panel tilt */
+(function(){
+  const panel=document.getElementById('orbPanel');
+  if(window.matchMedia('(max-width:980px)').matches)return;
+  document.addEventListener('mousemove',e=>{
+    const rect=panel.getBoundingClientRect();
+    const dx=(e.clientX-rect.left-rect.width/2)/rect.width;
+    const dy=(e.clientY-rect.top-rect.height/2)/rect.height;
+    panel.style.transform=`rotateY(${Math.max(-6,Math.min(6,dx*8))}deg) rotateX(${Math.max(-6,Math.min(6,-dy*8))}deg)`;
+  });
+  document.addEventListener('mouseleave',()=>{panel.style.transform='rotateY(0) rotateX(0)';});
+})();
+
+/* =====================================================================
+   REACTIVE WAVEFORM RING — PURELY VISUAL / NO MIC ACCESS OF ITS OWN
+   ===================================================================== */
+const WaveformEngine=(function(){
+  const barsGroup=document.getElementById('waveBars');
+  const ringWrap=document.getElementById('waveRing');
+  const N=48,R=132,cx=140,cy=140;
+  let rafId=null,active=false;
+  const bars=[];
+  for(let i=0;i<N;i++){
+    const ang=(i/N)*Math.PI*2;
+    const x1=cx+Math.cos(ang)*R,y1=cy+Math.sin(ang)*R;
+    const x2=cx+Math.cos(ang)*(R+8),y2=cy+Math.sin(ang)*(R+8);
+    const line=document.createElementNS('http://www.w3.org/2000/svg','line');
+    line.setAttribute('x1',x1);line.setAttribute('y1',y1);
+    line.setAttribute('x2',x2);line.setAttribute('y2',y2);
+    line.setAttribute('class','wave-bar');
+    line.style.opacity='0.75';
+    barsGroup.appendChild(line);
+    bars.push({el:line,ang});
+  }
+  function tick(){
+    rafId=requestAnimationFrame(tick);
+    const t=Date.now()/450;
+    bars.forEach((b,i)=>{
+      const amp=active?0.55:0.12;
+      const speed=active?1:0.4;
+      const s=1+Math.sin(t*speed*3+i*0.4)*amp*(0.5+0.5*Math.sin(i*13.1));
+      b.el.setAttribute('transform',`translate(${cx},${cy}) scale(1,${Math.max(0.4,s)}) translate(${-cx},${-cy})`);
+      b.el.style.opacity=active?String(0.4+Math.abs(Math.sin(t*2+i))*0.5):'0.35';
+    });
+  }
+  function start(){ ringWrap.classList.add('show'); active=true; if(!rafId)tick(); }
+  function stop(){ ringWrap.classList.remove('show'); active=false; }
+  return{start,stop};
+})();
+
+/* =====================================================================
+   APP STATE & KNOWLEDGE BASE
+   ===================================================================== */
+const stages=["greeting","name","age","weight","problem","advice","done"];
+let stageIndex=0;
+let session={name:"",age:"",weight:"",problem:"",conditionKey:null};
+let conversationHistory=[];
+let lastBotText="";
+
+const el=id=>document.getElementById(id);
+const transcript=el("transcript"),stageLabel=el("stageLabel"),stageCounter=el("stageCounter");
+const statusDot=el("statusDot"),statusText=el("statusText"),progressFill=el("progressFill");
+const screenSub=el("screenSub"),quickChips=el("quickChips"),voiceBanner=el("voiceBanner");
+const liveBar=el("liveBar"),liveBarText=el("liveBarText");
+const micHalo=el("micHalo"),cmdToast=el("cmdToast"),cmdToastText=el("cmdToastText");
+
+const stageMeta={
+  greeting:{label:"Greeting",n:1,sub:'Say "Hello Doctor" to begin'},
+  name:{label:"Identity",n:2,sub:"Tell Nirula your name"},
+  age:{label:"Profile · Age",n:3,sub:"Tell Nirula your age"},
+  weight:{label:"Profile · Weight",n:4,sub:"Tell Nirula your weight"},
+  problem:{label:"Your Concern",n:5,sub:"Describe how you're feeling"},
+  advice:{label:"Care Plan",n:6,sub:"Reviewing your care plan"},
+  done:{label:"Complete",n:6,sub:"Consultation complete"}
+};
+
+const KB=[
+  {key:"fever",triggers:["fever","temperature","hot body","high temperature","chills"],title:"Fever",
+   reply:"A fever usually means your body is fighting an infection. Mild fevers often settle with rest and fluids within a couple of days.",
+   eat:["Warm soups & broths","Coconut water","Herbal tea — ginger and tulsi","Bananas","Light khichdi","ORS or electrolyte water"],
+   avoid:["Caffeine & alcohol","Heavy fried food","Cold drinks","Very spicy food"],
+   precautions:["Rest and stay well hydrated throughout the day.","Use a tepid sponge on the forehead if it feels too hot.","Wear light, breathable clothing rather than heavy layers.","Paracetamol can reduce fever — follow the package label carefully."],
+   urgent:"If fever goes above 103°F, lasts more than 3 days, or comes with a stiff neck, rash, confusion, or trouble breathing, see a doctor immediately."},
+  {key:"headache",triggers:["headache","head pain","migraine","head ache"],title:"Headache",
+   reply:"Headaches are commonly caused by stress, dehydration, eye strain, or poor sleep. A simple pain reliever helps short term, but finding the trigger matters too.",
+   eat:["Plenty of water","Magnesium-rich foods — nuts, spinach","Ginger tea","Fresh fruit like bananas and watermelon"],
+   avoid:["Excess caffeine","Processed salty snacks","Alcohol","Skipping meals"],
+   precautions:["Rest in a quiet, dimly lit room for 20 to 30 minutes.","Stay hydrated — dehydration is a very common trigger.","Gently massage your temples and neck.","An over-the-counter pain reliever can help if needed."],
+   urgent:"If the headache is sudden and extremely severe, follows a head injury, or comes with vision changes or slurred speech, seek emergency care right away."},
+  {key:"cold",triggers:["cold","runny nose","sneezing","blocked nose","congestion","flu","cough","sore throat"],title:"Cold, Cough & Sore Throat",
+   reply:"Cold and mild flu symptoms are usually viral and typically improve within 7 to 10 days with rest and home care. The main goal is comfort while your body clears it.",
+   eat:["Warm water with honey and lemon","Ginger turmeric tea","Chicken or vegetable soup","Citrus fruits rich in Vitamin C"],
+   avoid:["Cold beverages and ice cream","Fried and oily snacks","Smoking or secondhand smoke"],
+   precautions:["Gargle with warm salt water 2 to 3 times a day for a sore throat.","Use steam inhalation to ease nasal congestion.","Get extra sleep to help your immune system recover.","A pharmacist can suggest a suitable cold remedy."],
+   urgent:"If you develop high fever, chest pain, breathlessness, or symptoms lasting beyond 10 days, consult a doctor."},
+  {key:"stomach",triggers:["stomach pain","stomach ache","abdominal pain","indigestion","gas","bloating","acidity","acid reflux"],title:"Stomach Pain / Indigestion",
+   reply:"Mild stomach discomfort is often linked to diet, gas, or acidity, and tends to settle with simple changes.",
+   eat:["Plain rice, khichdi, banana","Buttermilk or curd","Ginger or fennel tea","Boiled vegetables"],
+   avoid:["Spicy and oily food","Carbonated drinks","Excess tea or coffee"],
+   precautions:["Eat smaller, more frequent meals.","Avoid lying down immediately after eating.","Chew food slowly.","An antacid from a pharmacy can help with acidity."],
+   urgent:"If pain is severe, persistent, comes with vomiting blood, black stools, or is on the lower right abdomen, seek medical care immediately."},
+  {key:"diarrhea",triggers:["diarrhea","loose motion","loose motions","loose stool"],title:"Diarrhea / Loose Motions",
+   reply:"This is usually the body's way of clearing an irritant. The most important thing is to replace lost fluids quickly with oral rehydration solution.",
+   eat:["ORS oral rehydration solution","Bananas, rice, toast","Coconut water","Plain curd"],
+   avoid:["Dairy except plain curd","Spicy and oily food","Caffeine and alcohol","Raw uncooked food"],
+   precautions:["Drink ORS frequently to prevent dehydration.","Wash hands thoroughly before eating.","Eat bland easy to digest food until symptoms ease."],
+   urgent:"If you notice blood in stools, signs of dehydration like very dark urine, or it lasts more than 2 days, see a doctor promptly."},
+  {key:"bodypain",triggers:["body pain","body ache","joint pain","muscle pain","back pain"],title:"Body Ache / Joint Pain",
+   reply:"General body ache is often from fatigue, viral infection, or overexertion. Rest and hydration usually help it ease.",
+   eat:["Water-rich foods like cucumber and watermelon","Turmeric milk","Nuts and seeds","Leafy greens"],
+   avoid:["Excess salt and processed food","Alcohol","Sugary drinks"],
+   precautions:["Get adequate rest to allow muscles to recover.","Try gentle stretching or a warm bath.","Stay hydrated throughout the day.","A topical pain relief gel can help."],
+   urgent:"If pain is severe, one-sided, or comes with swelling, redness, or fever, consult a doctor."},
+  {key:"diabetes",triggers:["diabetes","sugar problem","blood sugar","high sugar"],title:"Managing Blood Sugar",
+   reply:"Diet plays a big role in keeping blood sugar steady alongside any medication your doctor has prescribed. Please follow your doctor's specific medicine plan.",
+   eat:["Whole grains like oats, brown rice, millets","Leafy green vegetables","Pulses and lentils","Fenugreek or methi water"],
+   avoid:["Sugary drinks and sweets","White rice and bread in excess","Fruit juices"],
+   precautions:["Eat meals at consistent times each day.","Monitor blood sugar as advised.","Stay physically active with regular walks.","Never stop diabetes medication without your doctor's guidance."],
+   urgent:"Diabetes requires supervision by a doctor. Please do not manage it on home remedies alone."},
+  {key:"bp",triggers:["blood pressure","bp problem","hypertension","high bp","low bp"],title:"Blood Pressure Concerns",
+   reply:"Blood pressure issues are closely tied to salt intake, stress, and activity levels. If you are on prescribed medication, please continue it exactly as your doctor advised.",
+   eat:["Fresh fruits and vegetables","Bananas for potassium","Whole grains","Garlic"],
+   avoid:["Excess salt and pickles","Processed packaged food","Alcohol and smoking","Excess caffeine"],
+   precautions:["Check blood pressure regularly.","Manage stress through breathing exercises.","Take prescribed medication consistently and never stop on your own."],
+   urgent:"If you feel chest pain, severe headache, blurred vision, or shortness of breath, seek emergency care immediately."},
+  {key:"allergy",triggers:["allergy","allergic","rash","itching","skin irritation","hives"],title:"Allergic Reaction / Skin Irritation",
+   reply:"Mild allergic reactions are often managed with an antihistamine and by avoiding the trigger.",
+   eat:["Plenty of water","Fresh fruits especially Vitamin C rich","Plain simple meals"],
+   avoid:["Known trigger foods","Processed food with unfamiliar additives","Alcohol"],
+   precautions:["Avoid scratching — keep the area clean and cool.","An antihistamine from a pharmacy can ease mild itching.","Identify and avoid the suspected trigger."],
+   urgent:"If you have swelling of the face, lips, or throat, or difficulty breathing, seek emergency care immediately — this could be a severe reaction."},
+  {key:"toothache",triggers:["tooth pain","toothache","tooth ache","dental pain","gum pain"],title:"Toothache / Dental Pain",
+   reply:"Tooth pain is usually a sign of decay or infection that needs a dentist's attention. A pain reliever helps in the meantime but does not fix the cause.",
+   eat:["Soft foods like mashed potato, soups, yogurt","Lukewarm foods and drinks"],
+   avoid:["Very sweet or sugary foods","Extremely hot or cold foods","Hard or chewy foods on the affected side"],
+   precautions:["Rinse gently with warm salt water a few times a day.","A standard pain reliever can ease discomfort temporarily.","See a dentist soon."],
+   urgent:"If there is facial swelling, fever, or the pain is severe and unrelenting, seek dental care urgently."},
+  {key:"eye",triggers:["eye pain","red eye","eye irritation","itchy eyes","watery eyes"],title:"Eye Irritation / Redness",
+   reply:"Mild eye redness or irritation is often from allergens, dryness, or minor strain, and usually settles with simple care.",
+   eat:["Foods rich in Vitamin A like carrots and spinach","Plenty of water"],
+   avoid:["Rubbing the eyes","Prolonged screen time without breaks"],
+   precautions:["Rinse eyes gently with clean cool water.","Avoid rubbing.","Lubricating eye drops from a pharmacy can help dryness.","Take regular screen breaks."],
+   urgent:"If there is significant pain, vision changes, or it follows an injury, see a doctor right away."},
+  {key:"insomnia",triggers:["can't sleep","cannot sleep","insomnia","sleeplessness","trouble sleeping"],title:"Difficulty Sleeping",
+   reply:"Occasional sleeplessness is often linked to stress, screen time, or an irregular routine, and usually improves with consistent sleep habits.",
+   eat:["Warm milk","Chamomile or herbal tea","Light dinner not too close to bedtime"],
+   avoid:["Caffeine after afternoon","Heavy meals late at night","Screens right before bed"],
+   precautions:["Keep a consistent sleep and wake time.","Avoid screens for 30 to 60 minutes before bed.","Try deep breathing or light stretching before sleep."],
+   urgent:"If sleeplessness is long-lasting or comes with low mood or anxiety affecting daily life, speak with a doctor."},
+  {key:"anxiety",triggers:["anxiety","feeling anxious","stressed","stress","panic"],title:"Stress & Anxiety",
+   reply:"Everyone experiences stress, but ongoing anxiety that affects daily life deserves real support — a doctor or counselor can help far better than home remedies alone.",
+   eat:["Balanced meals with whole grains","Foods rich in omega 3 like fish and walnuts","Chamomile herbal tea"],
+   avoid:["Excess caffeine","Alcohol as a coping method","Skipping meals"],
+   precautions:["Practice slow deep breathing during anxious moments.","Maintain regular physical activity.","Talk to someone you trust.","Consider speaking with a counselor or doctor."],
+   urgent:"If you are having thoughts of harming yourself, or anxiety is overwhelming, reach out to a mental health professional or crisis line right away."},
+  {key:"cut",triggers:["cut","wound","bleeding","minor injury","scrape"],title:"Minor Cuts & Wounds",
+   reply:"Small cuts and scrapes usually heal well with basic first aid and a bit of patience.",
+   eat:["Protein-rich foods like eggs, lentils, dairy","Vitamin C rich fruits"],
+   avoid:["Picking at a healing wound","Submerging it in dirty water"],
+   precautions:["Clean the wound gently with clean water and mild soap.","Apply an antiseptic and cover with a clean bandage.","Change the dressing daily.","Watch for increasing redness, swelling, or pus."],
+   urgent:"If bleeding does not stop with direct pressure after 10 minutes, or the wound is deep, seek medical care."},
+  {key:"earache",triggers:["ear pain","earache","ear infection"],title:"Ear Pain",
+   reply:"Ear pain is often from fluid buildup, wax, or a minor infection. A doctor's exam is the best way to know which.",
+   eat:["Warm fluids","Soft easy to chew foods"],
+   avoid:["Inserting cotton swabs into the ear canal","Swimming until pain resolves"],
+   precautions:["Avoid putting anything inside the ear canal.","A warm compress against the outer ear may ease discomfort.","See a doctor if pain persists."],
+   urgent:"If there is fluid discharge, hearing loss, high fever, or severe pain, see a doctor promptly."}
+];
+
+function findCondition(text){
+  const t=text.toLowerCase();
+  for(const item of KB){if(item.triggers.some(k=>t.includes(k)))return item;}
+  return null;
+}
+
+/* =====================================================================
+   NEARBY PLACES DATA (Guntur, Andhra Pradesh — real data)
+   ===================================================================== */
+const NEARBY_HOSPITALS=[
+  {name:"Sanjivi Hospitals",addr:"4/2, 4th Ln, near Harihar Cinemas, Lakshmipuram, Guntur",rating:4.9,count:2392,phone:"+91 86808 71234",hours:"Open 24 hours",badge:"hosp",maps:"https://maps.google.com/?q=Sanjivi+Hospitals+Guntur"},
+  {name:"Dhruthi Hospital",addr:"Gouri Sankar Theatre Rd, opp. Union Bank, Kothapeta, Guntur",rating:4.8,count:670,phone:"+91 98581 90190",hours:"Open 24 hours",badge:"hosp",maps:"https://maps.google.com/?q=Dhruthi+Hospital+Guntur"},
+  {name:"Amaravathi Family Clinic",addr:"Anjaneya Peta 1st Line, near Rama Building, Koritepadu, Guntur",rating:4.9,count:62,phone:"",hours:"Mon–Sat: 8 AM – 9 PM",badge:"hosp",maps:"https://maps.google.com/?q=Amaravathi+Family+Clinic+Guntur"},
+  {name:"Right Hospitals — Multispecialty",addr:"Ring Rd, next to Royal Enfield Showroom, Lakshmipuram, Guntur",rating:4.8,count:82,phone:"+91 77999 94222",hours:"Daily: 8 AM – 9 PM",badge:"hosp",maps:"https://maps.google.com/?q=Right+Hospitals+Guntur"},
+  {name:"Dhruthi Clinics — Urban",addr:"3rd Line, Lakshmipuram, Guntur",rating:4.9,count:481,phone:"+91 93482 35235",hours:"Mon–Sun: 9 AM – 9 PM",badge:"hosp",maps:"https://maps.google.com/?q=Dhruthi+Clinics+Guntur"}
+];
+const NEARBY_PHARMACIES=[
+  {name:"Sri Ravi Medicals",addr:"4/1, Arundelpet, Guntur",rating:4.8,count:28,phone:"+91 863 223 3941",hours:"Mon–Sat: 9 AM – 10 PM",badge:"pharm",maps:"https://maps.google.com/?q=Sri+Ravi+Medicals+Guntur"},
+  {name:"Apollo Pharmacy — Brodipet",addr:"5/37/92, 4th Ln, opposite Andhra Bank, Brodipet, Guntur",rating:3.6,count:90,phone:"+91 79 4747 9861",hours:"Open 24 hours",badge:"pharm",maps:"https://maps.google.com/?q=Apollo+Pharmacy+Brodipet+Guntur"},
+  {name:"7 Hills Pharmacy",addr:"Behind Gunta Grounds, Kothapeta, Guntur",rating:4.1,count:437,phone:"+91 72077 88888",hours:"Daily: 9 AM – 9 PM",badge:"pharm",maps:"https://maps.google.com/?q=7+Hills+Pharmacy+Guntur"},
+  {name:"Apollo Pharmacy — Amaravathi Rd",addr:"19/1, Rajeswari Complex, Amaravathi Rd, Arundelpet, Guntur",rating:3.7,count:61,phone:"+91 79 4747 9737",hours:"Open 24 hours",badge:"pharm",maps:"https://maps.google.com/?q=Apollo+Pharmacy+Amaravathi+Road+Guntur"}
+];
+
+function renderNearbyCard(){
+  const existing=document.getElementById('nearbyCard');
+  if(existing){existing.scrollIntoView({behavior:'smooth'});return;}
+  const card=document.createElement('div');
+  card.className='places-card';card.id='nearbyCard';
+  card.innerHTML=`
+    <div class="cc-head">
+      <div class="cc-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></div>
+      <div><h3 style="font-size:1.04rem;font-weight:600;color:var(--ink);font-family:'Space Grotesk',sans-serif;">Nearby Care — Guntur, AP</h3><span style="font-size:.76rem;color:var(--ink-faint);">Real clinics & pharmacies near you</span></div>
+    </div>
+    <div class="places-tabs">
+      <button class="ptab active" id="ptabHosp" onclick="switchTab('hosp')">🏥 Hospitals & Clinics</button>
+      <button class="ptab" id="ptabPharm" onclick="switchTab('pharm')">💊 Pharmacies</button>
+    </div>
+    <div class="places-grid" id="placesGrid"></div>
+    <div style="margin-top:14px;font-size:.75rem;color:var(--ink-faint);">Tap any card to open in Google Maps. Data sourced from Google Places.</div>
+  `;
+  transcript.appendChild(card);
+  renderPlaces('hosp');
+  scrollToBottom();
+}
+
+let currentTab='hosp';
+function switchTab(tab){
+  currentTab=tab;
+  el('ptabHosp').classList.toggle('active',tab==='hosp');
+  el('ptabPharm').classList.toggle('active',tab==='pharm');
+  renderPlaces(tab);
+}
+window.switchTab=switchTab;
+
+function renderPlaces(tab){
+  const grid=el('placesGrid');if(!grid)return;
+  const data=tab==='hosp'?NEARBY_HOSPITALS:NEARBY_PHARMACIES;
+  grid.innerHTML=data.map(p=>`
+    <a class="place-item" href="${p.maps}" target="_blank" rel="noopener">
+      <div class="place-item-name">${p.name}</div>
+      <div class="place-item-addr">${p.addr}</div>
+      <div class="place-item-meta">
+        <span class="place-badge ${p.badge}">${p.badge==='hosp'?'Hospital':'Pharmacy'}</span>
+        ${p.hours.toLowerCase().includes('24')?'<span class="place-badge open24">24 hrs</span>':''}
+        <span class="place-rating"><span>★</span> ${p.rating} (${p.count.toLocaleString()})</span>
+      </div>
+      ${p.phone?`<a class="place-phone" href="tel:${p.phone}" onclick="event.stopPropagation()">${p.phone}</a>`:''}
+    </a>
+  `).join('');
+}
+
+/* =====================================================================
+   CRYSTAL-CLEAR FEMALE VOICE ENGINE — RESPECTS LANGUAGE
+   ===================================================================== */
+let cachedVoices=[];
+let chosenVoice=null;
+let voiceReady=false;
+
+function loadVoices(){
+  const v=window.speechSynthesis.getVoices();
+  if(v.length>0){cachedVoices=v;chosenVoice=selectBestFemaleVoice(v);voiceReady=true;}
+}
+if('speechSynthesis' in window){
+  loadVoices();
+  window.speechSynthesis.onvoiceschanged=()=>{loadVoices();};
+  setTimeout(loadVoices,300);
+  setTimeout(loadVoices,1000);
+}
+
+function selectBestFemaleVoice(voices){
+  const n=v=>v.name.toLowerCase();
+  const lang=v=>v.lang.toLowerCase();
+
+  const indianLocales=['en-in','hi-in','te-in','ta-in','kn-in'];
+  const indianVoices=voices.filter(v=>indianLocales.some(l=>lang(v).includes(l)));
+
+  const tier1Names=["microsoft neerja","neerja","lekha","heera","microsoft heera","priya","ananya","kavya"];
+  for(const name of tier1Names){
+    const m=indianVoices.find(v=>n(v).includes(name));if(m)return m;
+  }
+  const tier2Names=["microsoft jenny online","microsoft aria online","microsoft zira online","google uk english female","google us english","microsoft jenny","microsoft aria","microsoft zira","samantha","victoria","karen","serena"];
+  for(const name of tier2Names){
+    const m=voices.find(v=>n(v).includes(name));if(m)return m;
+  }
+  const maleWords=["david","mark","james","daniel","alex","fred","tom","george","male","bruce","lee"];
+  const femaleWords=["female","woman","girl","fiona","samantha","victoria","karen","zira","jenny","aria","heera","neerja","lekha","priya","ananya","kavya","serena"];
+  const explicitFem=voices.find(v=>femaleWords.some(w=>n(v).includes(w)));
+  if(explicitFem)return explicitFem;
+  const nonMale=voices.find(v=>!maleWords.some(w=>n(v).includes(w)));
+  return nonMale||voices[0]||null;
+}
+
+function cleanTextForSpeech(text, lang){
+  let t=text
+    .replace(/👇|👩‍⚕️|💚|🙂|★/g,'')
+    .replace(/&/g,' and ')
+    .replace(/\s+/g,' ')
+    .trim();
+
+  if(lang.startsWith('en')){
+    t=t.replace(/\bNirula\b/g,'Nee-roo-la');
+    t=t.replace(/ORS/g,'O R S');
+  }
+  return t;
+}
+
+function splitIntoSentences(text){
+  return text
+    .replace(/\s+/g,' ')
+    .trim()
+    .match(/[^.!?]+[.!?]+(\s|$)|[^.!?]+$/g)
+    ?.map(s=>s.trim())
+    .filter(Boolean)||[text];
+}
+
+/* =====================================================================
+   KEY CHANGE:
+   Speech synthesis NO LONGER stops/restarts the recognition engine.
+   We just set `botSpeaking = true/false` — the recognition object keeps
+   running continuously in the background the entire time the mic is on,
+   and r.onresult simply discards anything heard while botSpeaking=true.
+   This means recognition.start()/.stop() are called ONLY when the user
+   explicitly toggles the mic button — never automatically — so the
+   browser has no reason to keep re-prompting for permission.
+   ===================================================================== */
+let botSpeaking=false;
+let speechQueueActive=false;
+
+function speak(rawText){
+  if(!('speechSynthesis' in window))return;
+  lastBotText=rawText;
+  const lang=el('langSelect').value;
+  const text=cleanTextForSpeech(rawText, lang);
+  window.speechSynthesis.cancel();
+
+  if(!chosenVoice)loadVoices();
+  if(chosenVoice && !chosenVoice.lang.startsWith(lang.split('-')[0])){
+    const v=cachedVoices.find(v=>v.lang.startsWith(lang.split('-')[0]));
+    if(v)chosenVoice=v;
+  }
+
+  const sentences=splitIntoSentences(text);
+  let i=0;
+  speechQueueActive=true;
+  botSpeaking=true;
+  setOrbState('speaking');setStatus('Speaking…',true);
+
+  function finishSpeaking(){
+    speechQueueActive=false;
+    botSpeaking=false;
+    setOrbState(micEngaged?'listening':'idle');
+    setStatus(micEngaged?'Listening…':'Ready',micEngaged);
+  }
+
+  function speakNext(){
+    if(!speechQueueActive){ finishSpeaking(); return; }
+    if(i>=sentences.length){ finishSpeaking(); return; }
+    const u=new SpeechSynthesisUtterance(sentences[i]);
+    u.rate=0.82;
+    u.pitch=1.08;
+    u.volume=1.0;
+    if(chosenVoice)u.voice=chosenVoice;
+    else{loadVoices();if(chosenVoice)u.voice=chosenVoice;}
+    i++;
+    u.onend=()=>setTimeout(speakNext,200);
+    u.onerror=()=>speakNext();
+    window.speechSynthesis.speak(u);
+  }
+  speakNext();
+}
+function stopSpeaking(){
+  speechQueueActive=false;
+  botSpeaking=false;
+  window.speechSynthesis.cancel();
+  setOrbState(micEngaged?'listening':'idle');
+  setStatus(micEngaged?'Listening…':'Ready',micEngaged);
+}
+
+/* =====================================================================
+   SPEECH RECOGNITION — "TURN ON ONCE, STAYS ON UNTIL YOU TURN IT OFF"
+   We call recognition.start() exactly once when you tap the mic on, and
+   recognition.stop() exactly once when you tap it off. The only other
+   time .start() is called again is if the browser itself unexpectedly
+   drops the connection (onend fires while mic is still supposed to be
+   on) — a genuine dropped connection, not something we're triggering.
+   ===================================================================== */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let recognition=null,micEngaged=false,recognitionActive=false;
+let recognitionStarting=false;
+let currentLang='en-IN';
+let lastResultAt=Date.now();
+let micPermissionGranted=false;
+
+function updateDiagPanel(micPermState){
+  const secure = window.isSecureContext===true || location.hostname==='localhost' || location.hostname==='127.0.0.1';
+  const dSecure=el('diagSecure'),dSR=el('diagSR'),dMic=el('diagMic');
+  if(dSecure){dSecure.textContent=secure?'✔ OK':'✘ Blocked'; dSecure.className=secure?'diag-ok':'diag-bad';}
+  if(dSR){dSR.textContent=SR?'✔ Supported':'✘ Not supported'; dSR.className=SR?'diag-ok':'diag-bad';}
+  if(dMic){
+    if(micPermState==='granted'){dMic.textContent='✔ Granted';dMic.className='diag-ok';}
+    else if(micPermState==='denied'){dMic.textContent='✘ Denied';dMic.className='diag-bad';}
+    else{dMic.textContent='Prompt / unknown';dMic.className='';}
+  }
+}
+updateDiagPanel('unknown');
+if(navigator.permissions && navigator.permissions.query){
+  navigator.permissions.query({name:'microphone'}).then(status=>{
+    updateDiagPanel(status.state);
+    if(status.state==='granted')micPermissionGranted=true;
+    status.onchange=()=>{updateDiagPanel(status.state);if(status.state==='granted')micPermissionGranted=true;};
+  }).catch(()=>{});
+}
+
+// One-time explicit permission request. We stop the temporary stream's
+// tracks immediately after grant — we don't need to keep it open,
+// SpeechRecognition manages its own internal audio tap once permission
+// is cached at the browser/origin level.
+async function ensureMicPermission(){
+  if(micPermissionGranted)return true;
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    stream.getTracks().forEach(t=>t.stop());
+    micPermissionGranted=true;
+    updateDiagPanel('granted');
+    return true;
+  }catch(err){
+    micPermissionGranted=false;
+    if(err.name==='NotAllowedError'||err.name==='SecurityError'){
+      showVoiceBanner('🎙️ Microphone access was blocked. Click the padlock/site-info icon in your address bar → set Microphone to "Allow" (not "Ask" or "Block") → then tap the mic button again. Choosing "Allow" permanently means Nirula will never ask again on this site.');
+      updateDiagPanel('denied');
+    }else if(err.name==='NotFoundError'){
+      showVoiceBanner('🎙️ No microphone was detected on this device.');
+    }else{
+      showVoiceBanner('🎙️ Could not access the microphone: '+err.message);
+    }
+    return false;
+  }
+}
+
+function buildRecognition(){
+  const r=new SR();
+  r.lang=currentLang;
+  r.interimResults=true;
+  r.continuous=true;
+  r.maxAlternatives=1;
+
+  r.onstart=()=>{
+    recognitionActive=true;
+    recognitionStarting=false;
+    lastResultAt=Date.now();
+    micPermissionGranted=true;
+    updateDiagPanel('granted');
+    if(!botSpeaking){setOrbState('listening');setStatus('Listening…',true);}
+  };
+  r.onend=()=>{
+    recognitionActive=false;
+    // Only auto-restart if the mic is SUPPOSED to still be on (user hasn't
+    // turned it off) — this handles the browser dropping the connection
+    // on its own (e.g. mobile Chrome's ~60s continuous-mode timeout).
+    if(micEngaged){restartRecognitionSoon();}
+    else{setOrbState('idle');setStatus('Ready',false);}
+  };
+  r.onerror=e=>{
+    recognitionStarting=false;
+    console.warn('SpeechRecognition error:',e.error);
+    if(e.error==='not-allowed'||e.error==='service-not-allowed'){
+      micEngaged=false;updateMicUI(false);updateDiagPanel('denied');micPermissionGranted=false;
+      showVoiceBanner('🎙️ Microphone access was blocked. Click the padlock/site-info icon in your address bar, set Microphone to "Allow", then tap the mic button again.');
+      setOrbState('idle');setStatus('Ready',false);
+      return;
+    }
+    if(e.error==='audio-capture'){
+      micEngaged=false;updateMicUI(false);
+      showVoiceBanner('🎙️ No microphone was detected. Please check your device and try again — or just type below.');
+      setOrbState('idle');setStatus('Ready',false);
+      return;
+    }
+    if(e.error==='network'){
+      showVoiceBanner('⚠️ Voice recognition needs an active internet connection. It will resume automatically once reconnected.');
+    }
+    // no-speech / aborted — harmless, swallow and let onend->restart handle it
+    if(micEngaged)restartRecognitionSoon();
+  };
+
+  let finalBuffer='';
+  r.onresult=e=>{
+    lastResultAt=Date.now();
+    // Ignore everything picked up while Nirula herself is talking, so she
+    // doesn't respond to her own voice — WITHOUT stopping the connection.
+    if(botSpeaking)return;
+    let interim='';
+    for(let i=e.resultIndex;i<e.results.length;i++){
+      const chunk=e.results[i][0].transcript;
+      if(e.results[i].isFinal)finalBuffer+=chunk;else interim+=chunk;
+    }
+    if(interim)showLiveBar(interim);
+    if(finalBuffer.trim()){const t=finalBuffer.trim();finalBuffer='';hideLiveBar();handleUserInput(t);}
+  };
+  return r;
+}
+
+if(SR){
+  recognition=buildRecognition();
+  if(!(window.isSecureContext===true || location.hostname==='localhost' || location.hostname==='127.0.0.1')){
+    showVoiceBanner('⚠️ Voice input needs a secure connection. Please open this page via https:// or from localhost. You can still type below.');
+  }
+}else{
+  showVoiceBanner('Your browser does not support voice recognition (try Chrome or Edge). You can still chat using the text box below.');
+  el('micBtn').disabled=true;
+  el('micInline').disabled=true;
+  el('orbCanvasWrap').setAttribute('aria-disabled','true');
+}
+
+el('langSelect').addEventListener('change',function(){
+  currentLang=this.value;
+  const wasOn=micEngaged;
+  if(wasOn){
+    // language changes require a fresh recognition instance with the new
+    // lang code — this is the ONE legitimate case we rebuild mid-session.
+    micEngaged=false;
+    try{recognition.stop();}catch(e){}
+  }
+  if(cachedVoices.length){
+    const newVoice=cachedVoices.find(v=>v.lang.startsWith(currentLang.split('-')[0]));
+    if(newVoice)chosenVoice=newVoice;
+  }
+  if(wasOn){
+    setTimeout(()=>{ recognition=buildRecognition(); micEngaged=true; updateMicUI(true); safeStart(); },300);
+  }
+});
+
+let restartTimer=null;
+function restartRecognitionSoon(){
+  clearTimeout(restartTimer);
+  restartTimer=setTimeout(()=>{
+    if(micEngaged&&!recognitionActive){ safeStart(); }
+  },350);
+}
+function safeStart(){
+  if(recognitionStarting||recognitionActive)return;
+  recognitionStarting=true;
+  try{
+    recognition.start();
+  }catch(e){
+    try{recognition=buildRecognition();recognition.start();}
+    catch(e2){recognitionStarting=false;}
+  }
+  setTimeout(()=>{recognitionStarting=false;},600);
+}
+
+async function enableMic(){
+  if(!SR){showVoiceBanner('Voice input is not supported in this browser. Please type below.');return;}
+  el('micBtn').disabled=true;
+  const ok=await ensureMicPermission();
+  el('micBtn').disabled=false;
+  if(!ok)return;
+  hideVoiceBanner();
+  micEngaged=true;updateMicUI(true);
+  lastResultAt=Date.now();
+  safeStart();
+  WaveformEngine.start();
+}
+function disableMic(){
+  micEngaged=false;updateMicUI(false);hideLiveBar();
+  if(SR){try{recognition.stop();}catch(e){}}
+  setOrbState('idle');setStatus('Ready',false);
+  WaveformEngine.stop();
+}
+function toggleMic(){if(micEngaged)disableMic();else enableMic();}
+
+// Watchdog — only nudges a restart if the browser silently dropped the
+// connection while the mic was supposed to stay on. It never touches
+// permissions and never manufactures new stop/start cycles on its own.
+setInterval(()=>{
+  if(!micEngaged)return;
+  const staleFor=Date.now()-lastResultAt;
+  if(!recognitionActive&&!recognitionStarting){
+    restartRecognitionSoon();
+  }else if(staleFor>45000 && !botSpeaking){
+    // Been "active" per the API but produced zero events for 45s — likely
+    // a zombie connection on some mobile browsers. Recreate just this once.
+    try{recognition.stop();}catch(e){}
+    try{recognition.abort();}catch(e){}
+    recognition=buildRecognition();
+    restartRecognitionSoon();
+  }
+},5000);
+
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='visible'&&micEngaged&&!recognitionActive){
+    restartRecognitionSoon();
+  }
+});
+window.addEventListener('focus',()=>{
+  if(micEngaged&&!recognitionActive)restartRecognitionSoon();
+});
+window.addEventListener('online',()=>{
+  if(micEngaged&&!recognitionActive)restartRecognitionSoon();
+});
+
+/* =====================================================================
+   UI STATE
+   ===================================================================== */
+function setOrbState(s){OrbEngine.setState(s==='idle'?'idle':s);}
+function setStatus(t,live){
+  statusText.textContent=t;statusDot.classList.remove('live','mic-on');
+  if(live)statusDot.classList.add(micEngaged?'mic-on':'live');
+}
+function updateMicUI(active){
+  el('micBtn').classList.toggle('active',active);
+  el('micInline').classList.toggle('active',active);
+  el('micBtnLabel').textContent=active?'Mic Is On — Tap to Stop':'Turn Mic On';
+  el('micModeNote').textContent=active?'Continuous listening is ON — Nirula will keep listening until you tap this again (no repeat prompts)':'Mic is off — tap once, grant permission once, and it stays on until you turn it off';
+  el('micModeNote').classList.toggle('live',active);
+  micHalo.classList.toggle('active',active);
+  setStatus(active?'Listening…':'Ready',active);
+}
+function showVoiceBanner(msg){voiceBanner.textContent=msg;voiceBanner.classList.add('show');}
+function hideVoiceBanner(){voiceBanner.classList.remove('show');}
+function showLiveBar(text){liveBarText.textContent=`"${text}"`;liveBar.classList.add('show');}
+function hideLiveBar(){liveBar.classList.remove('show');liveBarText.textContent='Listening continuously…';}
+
+let cmdToastTimer=null;
+function flashCommand(label){
+  cmdToastText.textContent=label;
+  cmdToast.classList.add('show');
+  clearTimeout(cmdToastTimer);
+  cmdToastTimer=setTimeout(()=>cmdToast.classList.remove('show'),2200);
+}
+function addCmdMessage(label){
+  const div=document.createElement('div');
+  div.className='msg cmd';
+  div.textContent='⚡ '+label;
+  transcript.appendChild(div);
+  scrollToBottom();
+}
+
+function setStage(stage){
+  stageIndex=stages.indexOf(stage);
+  const meta=stageMeta[stage];
+  stageLabel.textContent=meta.label;
+  stageCounter.textContent=`Stage 0${meta.n} / 06`;
+  screenSub.textContent=meta.sub;
+  progressFill.style.width=Math.min(100,(meta.n/6)*100)+'%';
+}
+
+/* =====================================================================
+   TRANSCRIPT
+   ===================================================================== */
+function addMessage(who,text){
+  const div=document.createElement('div');
+  div.className='msg '+who;
+  const label=document.createElement('span');label.className='label';
+  label.textContent=who==='bot'?'Nirula':'You';
+  div.appendChild(label);div.appendChild(document.createTextNode(text));
+  transcript.appendChild(div);
+  conversationHistory.push({who,text,time:new Date().toLocaleTimeString()});
+  scrollToBottom();
+}
+function showTyping(){const d=document.createElement('div');d.className='typing';d.id='typingIndicator';d.innerHTML='<span></span><span></span><span></span>';transcript.appendChild(d);scrollToBottom();}
+function hideTyping(){const t=document.getElementById('typingIndicator');if(t)t.remove();}
+function scrollToBottom(){transcript.scrollTop=transcript.scrollHeight;}
+
+function botSay(text,opts={}){
+  hideTyping();showTyping();
+  setOrbState('thinking');setStatus('Thinking…',false);
+  setTimeout(()=>{hideTyping();addMessage('bot',text);speak(text);},opts.delay??550);
+}
+function userSay(text){addMessage('user',text);}
+
+function setChips(list){
+  quickChips.innerHTML='';
+  list.forEach(label=>{const btn=document.createElement('button');btn.className='chip-btn';btn.textContent=label;btn.onclick=()=>handleUserInput(label);quickChips.appendChild(btn);});
+}
+
+/* =====================================================================
+   CARE CARD
+   ===================================================================== */
+function renderCareCard(condition){
+  const card=document.createElement('div');card.className='care-card';
+  card.innerHTML=`
+    <div class="cc-head">
+      <div class="cc-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></div>
+      <div><h3>Care plan: ${condition.title}</h3><span>Based on what you described</span></div>
+    </div>
+    <div class="cc-section"><h4>Foods that may help</h4><div class="pill-list">${condition.eat.map(f=>`<span class="pill good">${f}</span>`).join('')}</div></div>
+    <div class="cc-section"><h4>Foods to avoid</h4><div class="pill-list">${condition.avoid.map(f=>`<span class="pill avoid">${f}</span>`).join('')}</div></div>
+    <div class="cc-section"><h4>Precautions to take</h4><ul class="cc-list">${condition.precautions.map(p=>`<li>${p}</li>`).join('')}</ul></div>
+    <div class="cc-urgent">When to see a doctor: ${condition.urgent}</div>
+    <div class="cc-note">This is general wellness guidance, not a medical diagnosis. For anything severe or ongoing, please consult a licensed doctor.</div>
+  `;
+  transcript.appendChild(card);scrollToBottom();
+}
+function renderGenericCareCard(problemText){
+  const card=document.createElement('div');card.className='care-card';
+  card.innerHTML=`
+    <div class="cc-head">
+      <div class="cc-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></div>
+      <div><h3>General wellness guidance</h3><span>For: "${problemText}"</span></div>
+    </div>
+    <div class="cc-section"><h4>Generally helpful</h4><div class="pill-list">
+      <span class="pill good">Plenty of water</span><span class="pill good">Light home-cooked meals</span>
+      <span class="pill good">Fresh fruits & vegetables</span><span class="pill good">Adequate sleep & rest</span>
+    </div></div>
+    <div class="cc-section"><h4>Best avoided</h4><div class="pill-list">
+      <span class="pill avoid">Oily / fried food</span><span class="pill avoid">Alcohol & smoking</span><span class="pill avoid">Excess caffeine or sugar</span>
+    </div></div>
+    <div class="cc-section"><h4>General precautions</h4><ul class="cc-list">
+      <li>Rest well and monitor how your symptoms change over the next day.</li>
+      <li>Keep yourself hydrated and eat light, easily digestible meals.</li>
+      <li>Track your symptoms to describe them clearly to a doctor.</li>
+    </ul></div>
+    <div class="cc-urgent">I could not match this to a specific condition — if symptoms are severe, sudden, or getting worse, please see a doctor as soon as possible.</div>
+    <div class="cc-note">This is general wellness guidance, not a medical diagnosis.</div>
+  `;
+  transcript.appendChild(card);scrollToBottom();
+}
+
+/* =====================================================================
+   PDF EXPORT
+   ===================================================================== */
+function exportPDF(){
+  if(conversationHistory.length===0){alert('No consultation data to export yet. Please complete a consultation first.');return;}
+  const date=new Date().toLocaleDateString('en-IN',{year:'numeric',month:'long',day:'numeric'});
+  const time=new Date().toLocaleTimeString('en-IN');
+
+  let html=`<!DOCTYPE html><html><head><meta charset="UTF-8">
+  <title>Helix Consultation — ${date}</title>
+  <style>
+    body{font-family:Georgia,serif;max-width:680px;margin:40px auto;color:#1a1a1a;line-height:1.6;padding:0 20px;}
+    h1{font-size:24px;color:#00796B;margin-bottom:4px;}
+    .sub{font-size:14px;color:#666;margin-bottom:32px;}
+    .section{margin:24px 0;}
+    .label{font-size:11px;font-weight:bold;text-transform:uppercase;letter-spacing:1px;color:#888;margin-bottom:8px;}
+    .info-row{display:flex;gap:40px;flex-wrap:wrap;background:#f9fafb;border:1px solid #e0e0e0;border-radius:8px;padding:16px;margin-bottom:20px;}
+    .info-item{min-width:120px;}.info-item .key{font-size:12px;color:#888;}.info-item .val{font-weight:bold;font-size:15px;}
+    .msg{margin-bottom:12px;padding:12px 16px;border-radius:8px;font-size:14px;}
+    .bot{background:#f0faf8;border-left:3px solid #00796B;}
+    .user{background:#f5f5f5;border-left:3px solid #5B45B0;text-align:right;}
+    .msg-label{font-size:10px;font-weight:bold;text-transform:uppercase;color:#888;margin-bottom:4px;}
+    .disclaimer{margin-top:40px;padding:16px;background:#fff3cd;border:1px solid #ffc107;border-radius:8px;font-size:13px;color:#664d00;}
+    @media print{body{margin:20px;}}
+  </style></head><body>
+  <h1>Helix — AI Health Consultation</h1>
+  <div class="sub">Generated on ${date} at ${time}</div>
+  <div class="section">
+    <div class="label">Patient Profile</div>
+    <div class="info-row">
+      <div class="info-item"><div class="key">Name</div><div class="val">${session.name||'—'}</div></div>
+      <div class="info-item"><div class="key">Age</div><div class="val">${session.age||'—'}</div></div>
+      <div class="info-item"><div class="key">Weight</div><div class="val">${session.weight||'—'}</div></div>
+      <div class="info-item"><div class="key">Main Concern</div><div class="val">${session.problem||'—'}</div></div>
+    </div>
+  </div>
+  <div class="section">
+    <div class="label">Conversation Transcript</div>`;
+
+  conversationHistory.forEach(m=>{
+    html+=`<div class="msg ${m.who}"><div class="msg-label">${m.who==='bot'?'Nirula':'Patient'} · ${m.time}</div>${m.text}</div>`;
+  });
+
+  html+=`</div>
+  <div class="disclaimer">
+    <strong>Medical Disclaimer:</strong> This consultation summary is generated by Helix AI and is for general wellness information only.
+    It is not a substitute for professional medical advice, diagnosis, or treatment. If you have severe, worsening, or emergency symptoms,
+    please contact a licensed doctor or emergency services immediately.
+  </div>
+  </body></html>`;
+
+  const blob=new Blob([html],{type:'text/html'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url;
+  a.download=`Helix-Consultation-${session.name||'Patient'}-${new Date().toISOString().slice(0,10)}.html`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+/* =====================================================================
+   GLOBAL VOICE COMMAND ROUTER
+   ===================================================================== */
+function matchAny(t,words){return words.some(w=>t.includes(w));}
+
+function tryGlobalCommand(rawText){
+  const t=rawText.toLowerCase().trim();
+
+  if(matchAny(t,['stop talking','be quiet','shut up','stop speaking','silence','stop voice'])){
+    flashCommand('Voice stopped');addCmdMessage('Nirula stopped speaking.');
+    stopSpeaking();return true;
+  }
+  if(matchAny(t,['turn mic off','pause listening','mic off','stop listening','disable mic'])){
+    flashCommand('Microphone turned off');addCmdMessage('Microphone turned off.');
+    disableMic();return true;
+  }
+  if(matchAny(t,['turn mic on','enable mic','start listening','mic on'])){
+    if(!micEngaged){flashCommand('Microphone turned on');addCmdMessage('Microphone turned on.');enableMic();}
+    return true;
+  }
+  if(matchAny(t,['repeat that','say that again','repeat please','come again','pardon'])){
+    flashCommand('Repeating last message');
+    if(lastBotText){speak(lastBotText);}
+    return true;
+  }
+  if(matchAny(t,['export pdf','download pdf','save consultation','download report','export report'])){
+    flashCommand('Exporting consultation');addCmdMessage('Exporting your consultation file.');
+    exportPDF();return true;
+  }
+  if(matchAny(t,['nearby clinic','nearby pharmacy','nearby hospital','find a doctor near','clinics near me','pharmacy near me','hospital near me','nearby care'])){
+    flashCommand('Finding nearby care');
+    renderNearbyCard();
+    botSay(`Here are the nearest hospitals and pharmacies in Guntur near you${session.name?', '+session.name:''}. Tap any card to open directions in Google Maps.`);
+    return true;
+  }
+  if(matchAny(t,['new consultation','start over','restart','reset session','begin again'])){
+    flashCommand('Starting new consultation');
+    resetSession();return true;
+  }
+  return false;
+}
+
+/* =====================================================================
+   CONVERSATION FLOW
+   ===================================================================== */
+function handleUserInput(rawText){
+  const text=rawText.trim();if(!text)return;
+  hideVoiceBanner();
+
+  if(tryGlobalCommand(text)){
+    userSay(text);
+    return;
+  }
+
+  userSay(text);el('textInput').value='';
+  const stage=stages[stageIndex];
+  switch(stage){
+    case'greeting':handleGreeting(text);break;
+    case'name':handleName(text);break;
+    case'age':handleAge(text);break;
+    case'weight':handleWeight(text);break;
+    case'problem':handleProblem(text);break;
+    case'advice':case'done':handleFollowUp(text);break;
+  }
+}
+
+function handleGreeting(text){
+  const t=text.toLowerCase();
+  if(t.includes('hi')||t.includes('hello')||t.includes('hlo')||t.includes('hey')||t.includes('doctor')){
+    setStage('name');setChips([]);
+    botSay('Hello! I am Helix, your AI health assistant. Before we talk about how you are feeling, may I know your name?');
+  }else{
+    botSay('Hi there. Just say or type "Hello Doctor" whenever you are ready to start your consultation.');
+  }
+}
+function handleName(text){
+  let name=text.replace(/my name is/i,'').replace(/i am/i,'').replace(/i'm/i,'').trim().replace(/[.!]$/,'');
+  session.name=name.charAt(0).toUpperCase()+name.slice(1);
+  el('infoName').textContent=session.name;
+  setStage('age');setChips([]);
+  botSay(`Nice to meet you, ${session.name}! Could you tell me your age, please?`);
+}
+function handleAge(text){
+  const match=text.match(/\d+/);
+  const age=match?match[0]:text.trim();
+  session.age=age;el('infoAge').textContent=age+(isNaN(age)?'':' yrs');
+  setStage('weight');setChips(['55 kg','65 kg','75 kg']);
+  botSay(`Got it, ${age} years old. And what is your current weight? You can say it in kilograms or pounds.`);
+}
+function handleWeight(text){
+  session.weight=text.trim();el('infoWeight').textContent=session.weight;
+  setStage('problem');setChips(['Fever','Headache','Stomach pain','Cold & cough','Body pain']);
+  botSay(`Thank you. Now, ${session.name}, please tell me — what health problem are you experiencing today?`);
+}
+function handleProblem(text){
+  session.problem=text;el('infoProblem').textContent=text.length>28?text.slice(0,28)+'…':text;
+  const condition=findCondition(text);
+  setStage('advice');setChips(['Thank you','I have another problem','Find nearby clinic']);
+  if(condition){
+    session.conditionKey=condition.key;
+    hideTyping();showTyping();setOrbState('thinking');
+    setTimeout(()=>{
+      hideTyping();
+      const msg=condition.reply+' Here is a simple care plan for you.';
+      addMessage('bot',msg);
+      speak(condition.reply+' I have prepared some precautions and food guidance for you on the screen.');
+      renderCareCard(condition);
+    },700);
+  }else{
+    session.conditionKey=null;
+    hideTyping();showTyping();setOrbState('thinking');
+    setTimeout(()=>{
+      hideTyping();
+      addMessage('bot','Thank you for sharing that. I have put together some general guidance for you below.');
+      speak('Thank you for sharing that. I have put together some general wellness guidance for you on the screen.');
+      renderGenericCareCard(text);
+    },700);
+  }
+}
+function handleFollowUp(text){
+  const t=text.toLowerCase();
+  if(t.includes('nearby')||t.includes('clinic')||t.includes('pharmacy')||t.includes('hospital')||t.includes('doctor near')){
+    renderNearbyCard();
+    botSay(`Here are the nearest hospitals and pharmacies in Guntur near you, ${session.name}. Tap any card to open directions in Google Maps.`);
+    return;
+  }
+  if(t.includes('another')||t.includes('new problem')||t.includes('different')){
+    setStage('problem');setChips(['Fever','Headache','Stomach pain','Cold & cough']);
+    botSay('Of course. Please go ahead and describe the new symptom you are noticing.');return;
+  }
+  if(t.includes('thank')){
+    setStage('done');setChips(['Start new consultation','Find nearby clinic']);
+    botSay(`You are very welcome, ${session.name}. Take care of yourself, and do not hesitate to see a doctor in person if things do not improve. Wishing you a quick recovery.`);return;
+  }
+  if(t.includes('export')||t.includes('pdf')||t.includes('download')){exportPDF();return;}
+  const condition=findCondition(text);
+  if(condition){
+    session.problem=text;session.conditionKey=condition.key;
+    hideTyping();showTyping();setOrbState('thinking');
+    setTimeout(()=>{hideTyping();addMessage('bot',condition.reply+' Here is an updated care plan.');speak(condition.reply);renderCareCard(condition);},700);
+  }else{
+    botSay('I understand. Is there anything else you would like to ask, or another symptom you would like to describe?');
+  }
+}
+
+/* =====================================================================
+   EVENT BINDINGS
+   ===================================================================== */
+el('micBtn').addEventListener('click',toggleMic);
+el('micInline').addEventListener('click',toggleMic);
+el('orbCanvasWrap').addEventListener('click',toggleMic);
+el('orbCanvasWrap').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggleMic();}});
+el('sendBtn').addEventListener('click',()=>handleUserInput(el('textInput').value));
+el('textInput').addEventListener('keydown',e=>{if(e.key==='Enter')handleUserInput(el('textInput').value);});
+el('restartBtn').addEventListener('click',resetSession);
+el('exportPdfBtn').addEventListener('click',exportPDF);
+el('nearbyBtn').addEventListener('click',()=>{renderNearbyCard();botSay(`Here are the nearest hospitals and pharmacies in Guntur near you. Tap any card to open directions in Google Maps.`);setChips(['Thank you','I have another problem','Export PDF']);});
+
+function resetSession(){
+  session={name:'',age:'',weight:'',problem:'',conditionKey:null};
+  conversationHistory=[];
+  lastBotText='';
+  stageIndex=0;
+  el('infoName').textContent='—';el('infoAge').textContent='—';
+  el('infoWeight').textContent='—';el('infoProblem').textContent='—';
+  transcript.innerHTML='';
+  setStage('greeting');setChips(['Hello Doctor']);
+  window.speechSynthesis.cancel();
+  botSpeaking=false;
+  setOrbState(micEngaged?'listening':'idle');
+  setStatus(micEngaged?'Listening…':'Ready',micEngaged);
+  hideVoiceBanner();hideLiveBar();
+  addMessage('bot',"Hello! I am Helix, your AI health assistant. Say or type \"Hello Doctor\" whenever you are ready to start your consultation. The mic stays on until you turn it off yourself.");
+}
+
+/* =====================================================================
+   INIT
+   ===================================================================== */
+setStage('greeting');
+setChips(['Hello Doctor']);
+addMessage('bot',"Hello! I am Helix, your AI health assistant. Say or type \"Hello Doctor\" whenever you are ready to start your consultation. Tap the mic once and grant permission once — it will keep listening continuously until you tap it off yourself, even while I'm speaking. You can say things like \"nearby clinic\", \"export PDF\", \"repeat that\", or \"stop talking\" at any time.");
+</script>
+</body>
+</html>
